@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="WFM Watcher">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#4f6bed">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<title>Warframe Market Watcher</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--text:#1c1f26;--muted:#667085;--line:#e3e6ec;--accent:#4f6bed;--good:#12805c;--goodbg:#dcf5ea;--bad:#b42318;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#14161b;--card:#1d2027;--text:#eceef3;--muted:#98a0b3;--line:#2d313b;--accent:#8196ff;--good:#4cd6a0;--goodbg:#173a2e;--bad:#ff8a80;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--text)}
+main{max-width:860px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(60px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
+h1{font-size:1.5rem;margin:0}h2{font-size:1.1rem;margin:0 0 4px}
+.sub{color:var(--muted);margin:2px 0 0}.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.pill{display:inline-flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:4px 12px;font-size:.9rem}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--good)}.dot.err{background:var(--bad)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+.hint{color:var(--muted);font-size:.92rem;margin:0 0 12px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+label{display:block;font-size:.85rem;color:var(--muted);margin-bottom:3px}
+input,select{font:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);width:100%}
+.f{flex:1;min-width:120px}.f.wide{flex:3;min-width:220px;position:relative}
+button{font:inherit;padding:9px 16px;border:0;border-radius:8px;background:var(--accent);color:#fff;cursor:pointer;font-weight:600}
+button.ghost{background:transparent;color:var(--accent);border:1px solid var(--line);font-weight:500;padding:6px 12px}
+button.del{color:var(--bad)}
+.sugg{position:absolute;left:0;right:0;top:100%;z-index:5;background:var(--card);border:1px solid var(--line);border-radius:8px;margin-top:4px;overflow:hidden}
+.sugg div{padding:9px 12px;cursor:pointer}.sugg div:hover{background:var(--bg)}
+.item{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.item:first-of-type{border-top:0}.name{font-weight:600}.meta{color:var(--muted);font-size:.9rem}
+.badge{display:inline-block;border-radius:6px;padding:2px 9px;font-size:.85rem;font-weight:600;background:var(--bg);color:var(--muted)}
+.badge.deal{background:var(--goodbg);color:var(--good)}
+.empty{color:var(--muted);padding:8px 0}.msg{margin-top:8px;font-size:.92rem;min-height:1.3em}.msg.bad{color:var(--bad)}.msg.ok{color:var(--good)}
+.actions{display:flex;gap:8px;align-items:center}
+.chip{display:flex;gap:6px;align-items:center;font-size:.92rem;color:var(--text);margin:0}.chip input{width:auto}
+a.ghost{text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:6px 12px;color:var(--accent);font-size:.95rem}
+summary{cursor:pointer;color:var(--accent)}
+input,select,textarea{font-size:16px}</style></head><body><main>
+<div class="bar">
+  <div><h1>Warframe Market Watcher</h1><p class="sub">Tell it what you want to buy and the most you'll pay. It alerts you when a seller is online with a good price.</p></div>
+  <span class="pill"><span class="dot" id="dot"></span><span id="status">Starting…</span></span>
+</div>
+
+<section class="card">
+  <h2>1. Add an item to watch</h2>
+  <p class="hint">Start typing an item name (typos are fixed for you), pick it from the list, then enter the highest price (in platinum) you'd pay.</p>
+  <div class="row">
+    <div class="f wide"><label for="q">Item name</label><input id="q" placeholder="e.g. Nikana Prime Set" autocomplete="off"><div class="sugg" id="sugg" hidden></div></div>
+    <div class="f"><label for="price">Max price (plat)</label><input id="price" type="number" min="1" placeholder="e.g. 60"></div>
+    <div class="f"><label for="rank">Mod rank <small>(optional)</small></label><input id="rank" type="number" min="0" placeholder="mods only"></div>
+    <button id="add">Add</button>
+  </div>
+  <div class="msg" id="addmsg"></div>
+</section>
+
+<section class="card">
+  <h2>2. Your watchlist</h2>
+  <p class="hint">The green tag means a seller is online right now at or under your price.</p>
+  <div id="list"></div>
+</section>
+
+<section class="card">
+  <h2>Riven watchlist</h2>
+  <p class="hint">Pick a weapon (typos are fixed for you), set the most you'll pay, and choose the stats you want from the menus. Only rivens with those stats are matched.</p>
+  <div class="row">
+    <div class="f wide"><label for="rq">Weapon</label><input id="rq" placeholder="e.g. Acceltra" autocomplete="off"><div class="sugg" id="rsugg" hidden></div></div>
+    <div class="f"><label for="rbrowse">Or browse A–Z</label><select id="rbrowse"><option value="">Choose a weapon…</option></select></div>
+    <div class="f"><label for="rprice">Max price (plat)</label><input id="rprice" type="number" min="1" placeholder="e.g. 200"></div>
+    <div class="f"><label for="rneg">Negative stat (A–Z)</label><select id="rneg"></select></div>
+  </div>
+  <div class="row" id="rstats" style="margin-top:10px"></div>
+  <div class="row" style="margin-top:10px"><label class="chip"><input type="checkbox" id="rdirect" checked> Only "buy it now" listings</label><button id="radd" style="margin-left:auto">Add riven</button></div>
+  <div class="msg" id="raddmsg"></div>
+  <div id="rlist"></div>
+</section>
+
+<section class="card">
+  <h2>Arcane watchlist</h2>
+  <p class="hint">Pick an arcane (typos are fixed for you), choose a rank from 0 to 5, and set the most you'll pay. You'll be alerted when a seller matches.</p>
+  <div class="row">
+    <div class="f wide"><label for="xq">Arcane</label><input id="xq" placeholder="e.g. Arcane Grace" autocomplete="off"><div class="sugg" id="xsugg" hidden></div></div>
+    <div class="f"><label for="xbrowse">Or browse A–Z</label><select id="xbrowse"><option value="">Choose an arcane…</option></select></div>
+    <div class="f"><label for="xrank">Rank</label><select id="xrank"><option value="0">Rank 0</option><option value="1">Rank 1</option><option value="2">Rank 2</option><option value="3">Rank 3</option><option value="4">Rank 4</option><option value="5" selected>Rank 5</option></select></div>
+    <div class="f"><label for="xprice">Max price (plat)</label><input id="xprice" type="number" min="1" placeholder="e.g. 30"></div>
+    <button id="xadd">Add</button>
+  </div>
+  <div class="msg" id="xmsg"></div>
+  <div id="xlist"></div>
+</section>
+
+<section class="card">
+  <h2>Warframe watchlist</h2>
+  <p class="hint">Get alerted when a warframe's set or a single part drops to your price.</p>
+  <div class="row">
+    <div class="f wide"><label for="wq">Warframe</label><input id="wq" placeholder="e.g. Mesa Prime" autocomplete="off"><div class="sugg" id="wsugg" hidden></div></div>
+    <div class="f"><label for="wbrowse">Or browse A–Z</label><select id="wbrowse"><option value="">Choose a warframe…</option></select></div>
+    <div class="f"><label for="wpart">Part</label><select id="wpart"><option>Blueprint</option><option>Chassis</option><option>Neuroptics</option><option selected>Set</option><option>Systems</option></select></div>
+    <div class="f"><label for="wprice">Max price (plat)</label><input id="wprice" type="number" min="1" placeholder="e.g. 40"></div>
+    <button id="wadd">Add</button>
+  </div>
+  <div class="msg" id="wmsg"></div>
+  <div id="flist"></div>
+</section>
+
+<section class="card">
+  <h2>3. Recent alerts</h2>
+  <p class="hint">Click "Copy message", then paste it into Warframe chat to whisper the seller.</p>
+  <div id="alerts"></div>
+</section>
+
+<section class="card">
+  <h2>Settings</h2>
+  <p class="hint">Add a Discord link to get alerts on your phone too. In Discord: Server Settings → Integrations → Webhooks → New Webhook → Copy URL.</p>
+  <div class="row">
+    <div class="f wide"><label for="hook">Discord webhook link</label><input id="hook" type="password" placeholder="https://discord.com/api/webhooks/…"></div>
+    <div class="f"><label for="plat">Platform</label><select id="plat"><option value="pc">PC</option><option value="ps4">PlayStation</option><option value="xbox">Xbox</option><option value="switch">Switch</option></select></div>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <div class="f"><label for="stat">Alert me about sellers who are…</label><select id="stat"><option value="ingame">In game (best)</option><option value="both">In game or online</option></select></div>
+    <div class="f"><label for="int">Check every (seconds)</label><input id="int" type="number" min="15"></div>
+    <button id="save">Save settings</button><button class="ghost" id="test">Send test alert</button>
+  </div>
+  <div class="msg" id="setmsg"></div>
+</section>
+</main>
+<script>if("serviceWorker"in navigator&&!window.Capacitor)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>
+<script src="local.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const api=async(url,opt)=>{const r=await fetch(url,opt);const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"Something went wrong");return j};
+const post=(u,b)=>api(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const ago=s=>s<5?"just now":s<90?Math.round(s)+"s ago":Math.round(s/60)+" min ago";
+const say=(id,t,k)=>{const m=$(id);m.textContent=t;m.className="msg "+(k||"")};
+let pick=null,rpick=null,formReady=false;
+
+function copy(btn,text){navigator.clipboard.writeText(text).then(()=>{btn.textContent="Copied!";setTimeout(()=>btn.textContent="Copy message",1500)})}
+
+function render(s){window.sst=s.settings.statuses;
+  $("dot").className="dot"+(s.status.errors?" err":"");
+  $("status").textContent=s.status.errors?"Problem: "+s.status.errors
+    :s.status.last_cycle?`Watching ${s.watchlist.length} item${s.watchlist.length==1?"":"s"} · checked ${ago(s.now-s.status.last_cycle)}`
+    :"Starting up…";
+  const list=$("list");list.replaceChildren();
+  if(!s.watchlist.length)list.append(el("div","empty","Nothing here yet. Add your first item above."));
+  s.watchlist.forEach(w=>{
+    const l=s.live[w.slug+(w.rank!=null?"#"+w.rank:"")],row=el("div","item"),left=el("div");
+    left.append(el("div","name",w.name+(w.rank!=null?` (rank ${w.rank})`:"")));
+    const c=l&&l.cheapest;
+    left.append(el("div","meta",`Your max: ${w.max_price}p · `+(!l?"checking…":c?`cheapest seller now: ${c.price}p (${c.seller})`:"no matching sellers online")));
+    const right=el("div","actions");
+    if(l&&l.deals.length)right.append(el("span","badge deal","Deal available"));
+    else right.append(el("span","badge","Waiting"));
+    const d=el("button","ghost del","Remove");
+    d.onclick=async()=>{await api("/api/watch/"+w.slug+(w.rank!=null?"?rank="+w.rank:""),{method:"DELETE"});load()};
+    right.append(d);row.append(left,right);list.append(row);
+  });
+  const al=$("alerts");al.replaceChildren();
+  if(!s.alerts.length)al.append(el("div","empty","No alerts yet. They'll show up here when a seller matches your price."));
+  s.alerts.slice(0,10).forEach(a=>{
+    const row=el("div","item"),left=el("div");
+    left.append(el("div","name",`${a.name} · ${a.price}p`));
+    left.append(el("div","meta",`${a.seller} · ${ago(s.now-a.time)}`+(a.detail?` · ${a.detail}`:"")));
+    const b=el("button","ghost","Copy message");b.onclick=()=>copy(b,a.whisper);
+    row.append(left,b);al.append(row);
+  });
+  const xl=$("xlist");xl.replaceChildren();
+  if(!s.arcanes.length)xl.append(el("div","empty","No arcanes watched yet."));
+  s.arcanes.forEach(x=>{const l=s.live["arcane:"+x.id],c=l&&l.cheapest,row=el("div","item"),left=el("div"),hit=l&&l.deals.length;
+    left.append(el("div","name",`${x.name} · rank ${x.rank}`),el("div","meta",`Your max: ${x.max_price}p · `+(!l?"checking…":c?`cheapest seller now: ${c.price}p (${c.seller})`:"no matching sellers online")));
+    const right=el("div","actions"),d=el("button","ghost del","Remove");d.onclick=async()=>{await api("/api/arcane/"+x.id,{method:"DELETE"});load()};
+    right.append(el("span","badge"+(hit?" deal":""),hit?"Deal available":"Waiting"),d);row.append(left,right);xl.append(row)});
+  const fl=$("flist");fl.replaceChildren();
+  if(!s.frames.length)fl.append(el("div","empty","No warframes watched yet."));
+  s.frames.forEach(f=>{const l=s.live["frame:"+f.id],c=l&&l.cheapest,row=el("div","item"),left=el("div"),hit=l&&l.deals.length;
+    left.append(el("div","name",f.part_name),el("div","meta",`Your max: ${f.max_price}p · `+(!l?"checking…":c?`cheapest seller now: ${c.price}p (${c.seller})`:"no matching sellers online")));
+    const right=el("div","actions"),d=el("button","ghost del","Remove");d.onclick=async()=>{await api("/api/frame/"+f.id,{method:"DELETE"});load()};
+    right.append(el("span","badge"+(hit?" deal":""),hit?"Deal available":"Waiting"),d);row.append(left,right);fl.append(row)});
+  const rl=$("rlist");rl.replaceChildren();
+  if(!s.rivens.length)rl.append(el("div","empty","No rivens watched yet."));
+  s.rivens.forEach(r=>{const l=s.live["riven:"+r.id],row=el("div","item"),left=el("div"),c=l&&l.cheapest;
+    left.append(el("div","name",r.name+" riven"));
+    const want=r.stats.length?r.stats.map(x=>x.replace(/_/g," ")).join(", "):"any stats";
+    left.append(el("div","meta",`Max ${r.max_price}p · wants: ${want}${r.neg=="none"?" · no negative":r.neg!="any"?" · negative: "+r.neg.replace(/_/g," "):""} · `+(!l?"checking…":c?`cheapest: ${c.price}p (${c.seller})`:"none online")));
+    if(c&&c.detail)left.append(el("div","meta",c.title+" — "+c.detail));
+    const right=el("div","actions"),hit=l&&l.deals.length,b=el("span","badge"+(hit?" deal":""),hit?"Deal available":"Waiting");
+    const a=el("a","ghost","View on site");a.href="https://warframe.market/auctions/search?type=riven&weapon_url_name="+r.slug+"&sort_by=price_asc";a.target="_blank";a.rel="noopener";
+    const d=el("button","ghost del","Remove");d.onclick=async()=>{await api("/api/riven/"+r.id,{method:"DELETE"});load()};
+    right.append(b,a,d);row.append(left,right);rl.append(row)});
+  if(!formReady){formReady=true;
+    $("plat").value=s.settings.platform;$("int").value=s.settings.interval;
+    $("stat").value=s.settings.statuses.includes("online")?"both":"ingame";
+    $("hook").placeholder=s.has_webhook?"Saved (type a new link to replace it)":"https://discord.com/api/webhooks/…";}
+}
+async function load(){try{render(await api("/api/state"))}catch(e){$("status").textContent="Can't reach the watcher"}}
+
+function ac(inp,sugg,kind,msg,onPick){let t;$(inp).oninput=()=>{onPick(null);clearTimeout(t);const v=$(inp).value.trim();
+  if(v.length<2){$(sugg).hidden=true;return}
+  t=setTimeout(async()=>{try{const r=await api(`/api/search/${kind}?q=`+encodeURIComponent(v));const s=$(sugg);s.replaceChildren();
+    if(r.fuzzy&&r.items.length){const h=el("div","meta","No exact match. Did you mean…?");h.style.cssText="padding:8px 12px;cursor:default";s.append(h)}
+    r.items.forEach(i=>{const d=el("div",null,i.name);d.onclick=()=>{onPick(i);$(inp).value=i.name;s.hidden=true};s.append(d)});
+    s.hidden=!r.items.length}catch(e){say(msg,e.message,"bad")}},250)}}
+async function resolve(kind,inp,cur){if(cur)return cur;const v=$(inp).value.trim();if(!v)return null;
+  const r=await api(`/api/search/${kind}?q=`+encodeURIComponent(v));return(r.items.length&&(r.fuzzy||r.items.length==1))?r.items[0]:null}
+const fix=(typed,name)=>typed.toLowerCase()==name.toLowerCase()?"":` (corrected from "${typed}")`;
+ac("q","sugg","items","addmsg",i=>pick=i);ac("rq","rsugg","weapons","raddmsg",i=>rpick=i);
+document.addEventListener("click",e=>{if(e.target!==$("q"))$("sugg").hidden=true;if(e.target!==$("rq"))$("rsugg").hidden=true;if(e.target!==$("xq"))$("xsugg").hidden=true;if(e.target!==$("wq"))$("wsugg").hidden=true});
+$("add").onclick=async()=>{try{const typed=$("q").value.trim(),it=await resolve("items","q",pick);
+  if(!it)return say("addmsg","Pick an item from the suggestions first.","bad");
+  await post("/api/watch",{slug:it.slug,name:it.name,max_price:$("price").value,rank:$("rank").value});
+  say("addmsg",`Added ${it.name}${fix(typed,it.name)}. Checking it now…`,"ok");$("q").value=$("price").value=$("rank").value="";pick=null;load();setTimeout(load,3000)}
+  catch(e){say("addmsg",e.message,"bad")}};
+$("radd").onclick=async()=>{try{const typed=$("rq").value.trim(),w=await resolve("weapons","rq",rpick);
+  if(!w)return say("raddmsg","Pick a weapon from the suggestions first.","bad");
+  const stats=[...new Set([...document.querySelectorAll("#rstats select.pos")].map(c=>c.value).filter(Boolean))];
+  await post("/api/riven",{slug:w.slug,name:w.name,max_price:$("rprice").value,stats,neg:$("rneg").value,direct:$("rdirect").checked});
+  say("raddmsg",`Added ${w.name} riven${fix(typed,w.name)}.`,"ok");$("rq").value=$("rprice").value="";rpick=null;load();setTimeout(load,4000)}
+  catch(e){say("raddmsg",e.message,"bad")}};
+function fillStats(r){
+  const add=(S,list)=>list.forEach(([v,t])=>{const o=el("option",null,t);o.value=v;S.append(o)});
+  const all=r.items.map(i=>[i.slug,i.name]);
+  ["rstats"].forEach(id=>[1,2,3].forEach(n=>{const f=el("div","f"),S=document.createElement("select");S.className="pos";
+    add(S,[["","Any"]].concat(all));f.append(el("label",null,`Wanted stat ${n}`),S);$(id).append(f)}));
+  ["rneg"].forEach(id=>add($(id),[["any","Don't care"],["none","Must have none"]].concat(all)))}
+api("/api/stats").then(fillStats).catch(()=>fillStats({items:[]}));
+api("/api/search/weapons?all=1").then(r=>{[["rbrowse","rq",i=>rpick=i]].forEach(([sel,inp,set])=>{
+  const S=$(sel);let g=null,L="";
+  r.items.forEach(i=>{const c=i.name[0].toUpperCase();if(c!==L){L=c;g=document.createElement("optgroup");g.label=c;S.append(g)}const o=el("option",null,i.name);o.value=i.slug;g.append(o)});
+  S.onchange=()=>{const i=r.items.find(x=>x.slug===S.value);if(i){set(i);$(inp).value=i.name}}})}).catch(()=>{});
+let wpick=null;ac("wq","wsugg","frames","wmsg",i=>wpick=i);
+api("/api/search/frames?all=1").then(r=>{[["wbrowse","wq",i=>wpick=i]].forEach(([sel,inp,set])=>{
+  const S=$(sel);let g=null,L="";
+  r.items.forEach(i=>{const c=i.name[0].toUpperCase();if(c!==L){L=c;g=document.createElement("optgroup");g.label=c;S.append(g)}const o=el("option",null,i.name);o.value=i.slug;g.append(o)});
+  S.onchange=()=>{const i=r.items.find(x=>x.slug===S.value);if(i){set(i);$(inp).value=i.name}}})}).catch(()=>{});
+$("wadd").onclick=async()=>{try{const typed=$("wq").value.trim(),f=await resolve("frames","wq",wpick);
+  if(!f)return say("wmsg","Pick a warframe from the suggestions first.","bad");
+  await post("/api/frame",{name:f.name,part:$("wpart").value,max_price:$("wprice").value});
+  say("wmsg",`Added ${f.name} ${$("wpart").value}${fix(typed,f.name)}.`,"ok");$("wq").value=$("wprice").value="";wpick=null;load();setTimeout(load,4000)}
+  catch(e){say("wmsg",e.message,"bad")}};
+let xpick=null;ac("xq","xsugg","arcanes","xmsg",i=>xpick=i);
+api("/api/search/arcanes?all=1").then(r=>{[["xbrowse","xq",i=>xpick=i]].forEach(([sel,inp,set])=>{const S=$(sel);let g=null,L="";
+  r.items.forEach(i=>{const c=i.name.replace(/^Arcane /,"")[0].toUpperCase();if(c!==L){L=c;g=document.createElement("optgroup");g.label=c;S.append(g)}const o=el("option",null,i.name);o.value=i.slug;g.append(o)});
+  S.onchange=()=>{const i=r.items.find(x=>x.slug===S.value);if(i){set(i);$(inp).value=i.name}}})}).catch(()=>{});
+$("xadd").onclick=async()=>{try{const typed=$("xq").value.trim(),ar=await resolve("arcanes","xq",xpick);
+  if(!ar)return say("xmsg","Pick an arcane from the suggestions first.","bad");
+  await post("/api/arcane",{slug:ar.slug,name:ar.name,rank:$("xrank").value,max_price:$("xprice").value});
+  say("xmsg",`Added ${ar.name} rank ${$("xrank").value}${fix(typed,ar.name)}.`+(window.sst&&!window.sst.includes("online")?" Note: alerts only fire for sellers who are IN GAME. Change this in Settings to include online sellers.":""),"ok");
+  $("xq").value=$("xprice").value="";xpick=null;load();setTimeout(load,4000)}catch(e){say("xmsg",e.message,"bad")}};
+$("save").onclick=async()=>{try{await post("/api/settings",{webhook:$("hook").value||"__keep__",platform:$("plat").value,
+  statuses:$("stat").value=="both"?["ingame","online"]:["ingame"],interval:$("int").value});
+  say("setmsg","Saved.","ok");$("hook").value="";load()}catch(e){say("setmsg",e.message,"bad")}};
+$("test").onclick=async()=>{try{await api("/api/test",{method:"POST"});say("setmsg","Sent! Check Discord.","ok")}catch(e){say("setmsg",e.message,"bad")}};
+load();setInterval(load,5000);
+</script></body></html>
