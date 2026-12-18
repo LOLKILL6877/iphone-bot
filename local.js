@@ -1,6 +1,6 @@
 // Replaces app.py: answers the page's /api/* calls on the phone itself.
 (()=>{
-const real=window.fetch.bind(window),V2="https://api.warframe.market/v2",V1="https://api.warframe.market/v1";
+const real=window.fetch.bind(window),PX="https://wfbot.lol123456789kill.workers.dev",V2=PX+"/v2",V1=PX+"/v1";
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const cfg={platform:"pc",crossplay:true,interval:60,statuses:["ingame"],webhook:"",watchlist:[],rivens:[],frames:[],arcanes:[],...read("cfg",{})};
@@ -63,7 +63,7 @@ async function list(kind){
       .map(i=>{const n=i.name.slice(0,-4);return{name:n,slug:n.toLowerCase().replace(/ /g,"_")}}).sort(byName);
   }
   if(kind==="arcanes"){
-    const items=await list("items");let f=items.filter(i=>i.tags.some(t=>t.includes("arcane")));
+    const items=await list("items");let f=items.filter(i=>i.tags.includes("arcane_enhancement"));if(!f.length)f=items.filter(i=>i.tags.some(t=>t.includes("arcane")&&t!=="arcane_helmet"));
     if(!f.length)f=items.filter(i=>i.name.startsWith("Arcane "));
     return cache[kind]=f.sort(byName);
   }
@@ -92,7 +92,7 @@ async function notify(title,body){
     if(notes())return await notes().schedule({notifications:[{id:Math.floor(Math.random()*2e9),title,body}]});
     if(window.Notification&&Notification.permission==="granted"){
       const reg=await navigator.serviceWorker?.getRegistration();
-      reg?await reg.showNotification(title,{body,icon:"icons/icon-192.png"}):new Notification(title,{body});
+      reg?await reg.showNotification(title,{body,icon:"icon-192.png"}):new Notification(title,{body});
     }
   }catch{}
 }
